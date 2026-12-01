@@ -29,30 +29,34 @@ position state machine:
 - **Slice — trade-count engine.** While the core holds, sells a $120 slice
   whenever the close pushes 1.5 SD above its 20-bar mean, and buys it back
   when the close falls to -0.3 SD or 8 bars later. One slice out at a time.
-- **Sleeve — bounce scalper.** While flat, buys $200 on a bounce off a dip
+- **Sleeve — bounce scalper.** While flat, buys $150 on a bounce off a dip
   (z <= -0.8 and the close above the previous close) — but only when the
   market is not in a downtrend (close above where it was 60 bars ago), so
   it does not catch falling knives. Exits at +60 bps, -35 bps, after 40
   bars, or when z reaches +0.8. Four bars of cooldown after a losing exit.
-- **Timer — guardrail filler.** While flat, buys $120 every 6 bars before
+- **Timer — guardrail filler.** While flat, buys $100 every 6 bars before
   bar 240 and every 10 bars after. The race window has NO warm-up bars, so
   the first 130 bars have no trend mean: the timer guarantees trade count
   early. Exits at +60 bps, -35 bps, or after 10 bars.
 
 Every threshold is set against the round-trip cost: a full-size round trip
 pays about 26 bps in fees, slippage and price impact, so the core's wide
-trail is an order of magnitude above its cost, and the $120/$200 legs pay
-only ~15 bps a round trip because impact scales with size.
+trail is an order of magnitude above its cost, and the $100/$120/$150 legs
+pay only ~15 bps a round trip because impact scales with size. The small
+legs are deliberately the minimum sizes that still clear the $100 floor:
+they exist to meet the 20-trade guardrail, and shrinking them shrinks the
+churn tax they pay (measured: timer $120 -> $100 and sleeve $200 -> $150
+moved the cold-start race-window mean from -$0.35 to -$0.08).
 
 ## Local dev grade
 
 Dev-window grade (kit `grade-local`, `--driver process`, `--worktree`,
-L1 regrade reproduced byte for byte): net PnL **+$22.46**, 139 trades,
-win rate 18.9%, max drawdown 0.83%, Sharpe 0.033, fees $7.49, net PnL at
-2x fees +$14.82, 0 rejected orders. Guardrails met.
+L1 regrade reproduced byte for byte): net PnL **+$23.84**, 139 trades,
+win rate 18.9%, max drawdown 0.81%, Sharpe 0.035, fees $6.89, net PnL at
+2x fees +$16.81, 0 rejected orders. Guardrails met.
 
 Race-window proxy (the bot restarted cold on each 240-bar slice of dev,
-11 windows): mean PnL -$0.35, PnL > 0 in 4/11 windows, trade count
+11 windows): mean PnL -$0.08, PnL > 0 in 4/11 windows, trade count
 >= 20 in 11/11 windows (25–31 trades per window). The race window is
 one fresh 240-bar draw, so this is the honest expectation, not a promise.
 

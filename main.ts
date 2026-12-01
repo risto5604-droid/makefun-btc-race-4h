@@ -23,15 +23,18 @@
 //     pushes 1.5 SD above its 20-bar mean, and buy it back when the close
 //     falls to -0.3 SD or 8 bars later, whichever comes first. One slice
 //     out at a time. This is the trade-count engine while the core rides.
-//   * SLEEVE — while flat, buy $200 on a bounce off a dip (z <= -0.8 and
+//   * SLEEVE — while flat, buy $150 on a bounce off a dip (z <= -0.8 and
 //     the close above the previous close) — but only when the market is not
 //     in a downtrend (close above where it was 60 bars ago), so it does not
 //     catch falling knives. Exit at +60 bps, -35 bps, after 40 bars, or
 //     when z reaches +0.8. Four bars of cooldown after a loss.
-//   * TIMER — while flat, buy $120 every 6 bars before bar 240 and every
+//   * TIMER — while flat, buy $100 every 6 bars before bar 240 and every
 //     10 bars after (the race window has NO warm-up bars, so the first 130
 //     bars have no trend mean: the timer guarantees trade count early).
-//     Exit at +60 bps, -35 bps, or after 10 bars.
+//     Exit at +60 bps, -35 bps, or after 10 bars. The $100/$150 legs are
+//     the minimum sizes that still clear the $100 floor: the small legs
+//     are a churn tax, so shrinking them shrinks the tax without cutting
+//     the trade count the guardrail needs.
 //
 // Why not a pure mean-reversion scalper: on the dev window the price falls
 // ~2.3% for the first ~630 bars then rises ~5.9%. A scalper buys every dip
@@ -61,14 +64,14 @@ const SLICE_NOTIONAL = 120_000_000n; // $120 slice
 const SLICE_SELL_Z = 1.5; // sell a slice when z reaches this
 const SLICE_BUY_Z = -0.3; // rebuy the slice when z falls back to this
 const SLICE_REBUY_BARS = 8; // or rebuy this many bars after the slice sell
-const SLEEVE_NOTIONAL = 200_000_000n; // $200 sleeve leg
+const SLEEVE_NOTIONAL = 150_000_000n; // $200 sleeve leg
 const SLEEVE_Z = -0.8; // sleeve entry z
 const SLEEVE_TP_BPS = 60; // sleeve take-profit
 const SLEEVE_SL_BPS = 35; // sleeve stop-loss
 const SLEEVE_TSTOP = 40; // sleeve time stop, bars
 const SLEEVE_EXIT_Z = 0.8; // sleeve exit on reversion to the mean
 const SLEEVE_COOL = 4; // bars to wait after a losing sleeve exit
-const TIMER_NOTIONAL = 120_000_000n; // $120 timer leg
+const TIMER_NOTIONAL = 100_000_000n; // $120 timer leg
 const TIMER_TP_BPS = 60; // timer take-profit
 const TIMER_SL_BPS = 35; // timer stop-loss
 const TIMER_TSTOP = 10; // timer time stop, bars
@@ -130,6 +133,7 @@ function uptrend(): boolean {
   const prevMean = sum / MA_WIN;
   return closes[closes.length - 1] > now.mean && now.mean >= prevMean;
 }
+
 
 /** Move of the latest close from the entry close, in bps. */
 function moveBps(): number {
