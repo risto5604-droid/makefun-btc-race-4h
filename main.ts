@@ -50,10 +50,10 @@ const SLIP = 100; // max_slippage_bps on every order
 
 // --- tuned constants (bps = 1/100 of 1%; notionals in micro-USDC) ---
 const Z_WIN = 20; // rolling window for the z-score
-const MA_WIN = 60; // long trend window
+const MA_WIN = 120; // long trend window
 const MA_LAG = 10; // bars back for the "trend mean is rising" check
-const CORE_Z = -1.5; // core entry: z at or below this, in an uptrend
-const CORE_TRAIL_BPS = 200; // core trailing stop from the peak since entry
+const CORE_Z = -1.0; // core entry: z at or below this, in an uptrend
+const CORE_TRAIL_BPS = 300; // core trailing stop from the peak since entry
 const CORE_SL_BPS = 300; // core hard stop-loss from entry
 const SLICE_NOTIONAL = 120_000_000n; // $120 slice
 const SLICE_SELL_Z = 1.5; // sell a slice when z reaches this
