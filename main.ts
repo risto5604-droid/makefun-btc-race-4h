@@ -9,27 +9,29 @@
 // harness fill model — fee 4 bps, slippage 2 bps, constant-product impact
 // against the pool depth; grade-local is the arbiter):
 //
-//   * CORE — dip rider. When the close is above its long trend mean and that
-//     mean is not falling (an uptrend), and the close sits at least 1.5
+//   * CORE — dip rider. When the close is above its 120-bar mean and that
+//     mean is not falling (an uptrend), and the close sits at least 1.0
 //     standard deviations below its 20-bar mean (a dip, not a falling
-//     knife), buy with ALL cash. A second core trigger — momentum — buys
-//     with all cash when the trend is confirmed and the close is >1% above
-//     where it was 60 bars ago, so a trend without a dip is still caught.
-//     Ride the trend: exit only on a 200 bps
+//     knife), buy with ALL cash. Ride the trend: exit only on a 200 bps
 //     trailing stop from the peak since entry, or a 300 bps hard stop.
 //     No regime exit — selling on every dip below the mean whipsaws the
 //     position out of the trend (measured: -$22 of round-trip churn).
+//     The 120-bar mean (not 200) matters: the race window is 240 bars and
+//     starts cold, so the core can fire from bar 130 — 110 of the 240
+//     race bars — instead of waiting 210 bars and missing the race.
 //   * SLICE — while the core holds, sell a $120 slice whenever the close
-//     pushes 1.0 SD above its 20-bar mean, and buy it back when the close
-//     falls to +0.3 SD or 4 bars later, whichever comes first. One slice
+//     pushes 1.5 SD above its 20-bar mean, and buy it back when the close
+//     falls to -0.3 SD or 8 bars later, whichever comes first. One slice
 //     out at a time. This is the trade-count engine while the core rides.
 //   * SLEEVE — while flat, buy $200 on a bounce off a dip (z <= -0.8 and
-//     the close above the previous close). Exit at +60 bps, -35 bps, after
-//     40 bars, or when z reaches +0.8. Four bars of cooldown after a loss.
-//   * TIMER — while flat, buy $120 every 8 bars before bar 240 and every
-//     12 bars after (the race window has NO warm-up bars, so the first 200
-//     bars have no 200-bar mean: the timer guarantees trade count early).
-//     Exit at +60 bps, -35 bps, or after 12 bars.
+//     the close above the previous close) — but only when the market is not
+//     in a downtrend (close above where it was 60 bars ago), so it does not
+//     catch falling knives. Exit at +60 bps, -35 bps, after 40 bars, or
+//     when z reaches +0.8. Four bars of cooldown after a loss.
+//   * TIMER — while flat, buy $120 every 6 bars before bar 240 and every
+//     10 bars after (the race window has NO warm-up bars, so the first 130
+//     bars have no trend mean: the timer guarantees trade count early).
+//     Exit at +60 bps, -35 bps, or after 10 bars.
 //
 // Why not a pure mean-reversion scalper: on the dev window the price falls
 // ~2.3% for the first ~630 bars then rises ~5.9%. A scalper buys every dip
@@ -241,7 +243,7 @@ function decide(state: BarsState, batch: Batch): OrderInput[] {
     return [];
   }
 
-  // Flat: entries, in priority order — core (dip, then momentum), sleeve, timer.
+  // Flat: entries, in priority order — core, sleeve, timer.
   const bounce = close > prevClose;
   if (uptrend() && z <= CORE_Z && state.cash >= MIN_NOTIONAL) {
     layer = 'core';
