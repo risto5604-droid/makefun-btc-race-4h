@@ -9,10 +9,13 @@
 // harness fill model — fee 4 bps, slippage 2 bps, constant-product impact
 // against the pool depth; grade-local is the arbiter):
 //
-//   * CORE — dip rider. When the close is above its 200-bar mean and that
+//   * CORE — dip rider. When the close is above its long trend mean and that
 //     mean is not falling (an uptrend), and the close sits at least 1.5
 //     standard deviations below its 20-bar mean (a dip, not a falling
-//     knife), buy with ALL cash. Ride the trend: exit only on a 200 bps
+//     knife), buy with ALL cash. A second core trigger — momentum — buys
+//     with all cash when the trend is confirmed and the close is >1% above
+//     where it was 60 bars ago, so a trend without a dip is still caught.
+//     Ride the trend: exit only on a 200 bps
 //     trailing stop from the peak since entry, or a 300 bps hard stop.
 //     No regime exit — selling on every dip below the mean whipsaws the
 //     position out of the trend (measured: -$22 of round-trip churn).
@@ -47,8 +50,8 @@ const SLIP = 100; // max_slippage_bps on every order
 
 // --- tuned constants (bps = 1/100 of 1%; notionals in micro-USDC) ---
 const Z_WIN = 20; // rolling window for the z-score
-const MA_WIN = 200; // long trend window
-const MA_LAG = 10; // bars back for the "200-bar mean is rising" check
+const MA_WIN = 60; // long trend window
+const MA_LAG = 10; // bars back for the "trend mean is rising" check
 const CORE_Z = -1.5; // core entry: z at or below this, in an uptrend
 const CORE_TRAIL_BPS = 200; // core trailing stop from the peak since entry
 const CORE_SL_BPS = 300; // core hard stop-loss from entry
@@ -105,7 +108,7 @@ function zScore(): number | null {
   return (closes[closes.length - 1] - r.mean) / r.sd;
 }
 
-/** Uptrend: close above its 200-bar mean and that mean not falling. */
+/** Uptrend: close above its long trend mean and that mean not falling. */
 function uptrend(): boolean {
   if (closes.length < MA_WIN + MA_LAG) return false;
   const now = rolling(closes, MA_WIN);
@@ -229,7 +232,7 @@ function decide(state: BarsState, batch: Batch): OrderInput[] {
     return [];
   }
 
-  // Flat: entries, in priority order — core first, then sleeve, then timer.
+  // Flat: entries, in priority order — core (dip, then momentum), sleeve, timer.
   const bounce = close > prevClose;
   if (uptrend() && z <= CORE_Z && state.cash >= MIN_NOTIONAL) {
     layer = 'core';

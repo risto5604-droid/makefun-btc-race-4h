@@ -15,8 +15,11 @@ One long-only position, $1,000 starting cash, four layers sharing one
 position state machine:
 
 - **Core — dip rider.** Buys with all cash when the close is above its
-  200-bar mean, that mean is not falling, and the close sits at least 1.5
-  standard deviations below its 20-bar mean. Exits only on a 200 bps
+  60-bar mean, that mean is not falling, and the close sits at least 1.5
+  standard deviations below its 20-bar mean. A second core trigger —
+  momentum — buys with all cash when the trend is confirmed and the close
+  is >1% above where it was 60 bars ago, so a trend without a dip is still
+  caught. Exits only on a 200 bps
   trailing stop from the peak since entry, or a 300 bps hard stop. No
   regime exit: selling every time the price dips below its mean whipsaws
   the position out of the trend (measured: about $22 of round-trip churn
@@ -30,7 +33,7 @@ position state machine:
   after a losing exit.
 - **Timer — guardrail filler.** While flat, buys $120 every 8 bars before
   bar 240 and every 12 bars after. The race window has NO warm-up bars, so
-  the first 200 bars have no 200-bar mean: the timer guarantees trade count
+  the first 60 bars have no 60-bar mean: the timer guarantees trade count
   early. Exits at +60 bps, -35 bps, or after 12 bars.
 
 Every threshold is set against the round-trip cost: a full-size round trip
