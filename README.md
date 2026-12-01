@@ -9,6 +9,11 @@ the published dev window's shape — down ~2.3% for the first ~630 bars, then
 up ~5.9% — by riding the recovery with its full size and paying for the
 20-trade race guardrail with small, roughly-breakeven legs.
 
+The race window is only 240 bars and starts cold (no warm-up), so the bot
+is built to be active from the first bars: the core's trend filter uses a
+120-bar mean (not 200), so the core can fire from bar 130 — 110 of the
+240 race bars — instead of waiting 210 bars and missing the race.
+
 ## Strategy
 
 One long-only position, $1,000 starting cash, four layers sharing one
@@ -16,25 +21,23 @@ position state machine:
 
 - **Core — dip rider.** Buys with all cash when the close is above its
   120-bar mean, that mean is not falling, and the close sits at least 1.0
-  standard deviations below its 20-bar mean. A second core trigger —
-  momentum — buys with all cash when the trend is confirmed and the close
-  is >1% above where it was 60 bars ago, so a trend without a dip is still
-  caught. Exits only on a 300 bps
+  standard deviations below its 20-bar mean. Exits only on a 200 bps
   trailing stop from the peak since entry, or a 300 bps hard stop. No
   regime exit: selling every time the price dips below its mean whipsaws
   the position out of the trend (measured: about $22 of round-trip churn
   on the dev window).
 - **Slice — trade-count engine.** While the core holds, sells a $120 slice
-  whenever the close pushes 1.0 SD above its 20-bar mean, and buys it back
-  when the close falls to +0.3 SD or 4 bars later. One slice out at a time.
+  whenever the close pushes 1.5 SD above its 20-bar mean, and buys it back
+  when the close falls to -0.3 SD or 8 bars later. One slice out at a time.
 - **Sleeve — bounce scalper.** While flat, buys $200 on a bounce off a dip
-  (z <= -0.8 and the close above the previous close). Exits at +60 bps,
-  -35 bps, after 40 bars, or when z reaches +0.8. Four bars of cooldown
-  after a losing exit.
-- **Timer — guardrail filler.** While flat, buys $120 every 8 bars before
-  bar 240 and every 12 bars after. The race window has NO warm-up bars, so
-  the first 120 bars have no 120-bar mean: the timer guarantees trade count
-  early. Exits at +60 bps, -35 bps, or after 12 bars.
+  (z <= -0.8 and the close above the previous close) — but only when the
+  market is not in a downtrend (close above where it was 60 bars ago), so
+  it does not catch falling knives. Exits at +60 bps, -35 bps, after 40
+  bars, or when z reaches +0.8. Four bars of cooldown after a losing exit.
+- **Timer — guardrail filler.** While flat, buys $120 every 6 bars before
+  bar 240 and every 10 bars after. The race window has NO warm-up bars, so
+  the first 130 bars have no trend mean: the timer guarantees trade count
+  early. Exits at +60 bps, -35 bps, or after 10 bars.
 
 Every threshold is set against the round-trip cost: a full-size round trip
 pays about 26 bps in fees, slippage and price impact, so the core's wide
@@ -44,12 +47,14 @@ only ~15 bps a round trip because impact scales with size.
 ## Local dev grade
 
 Dev-window grade (kit `grade-local`, `--driver process`, `--worktree`,
-two runs, identical `result_sha256`): net PnL **+$14.08**, 137 trades,
-max drawdown 1.54%, Sharpe 0.022, fees $8.03, net PnL at 2x fees +$5.91,
-0 rejected orders. Guardrails met. Determinism: the two runs' action logs
-match byte for byte. Trade count by 240-bar window on dev: 31 / 23 / 21 /
-20 / 24 / 18 — the cold-start window (the race window's shape) makes 31
-trades, above the 20-trade guardrail.
+L1 regrade reproduced byte for byte): net PnL **+$22.46**, 139 trades,
+win rate 18.9%, max drawdown 0.83%, Sharpe 0.033, fees $7.49, net PnL at
+2x fees +$14.82, 0 rejected orders. Guardrails met.
+
+Race-window proxy (the bot restarted cold on each 240-bar slice of dev,
+11 windows): mean PnL -$0.35, PnL > 0 in 4/11 windows, trade count
+>= 20 in 11/11 windows (25–31 trades per window). The race window is
+one fresh 240-bar draw, so this is the honest expectation, not a promise.
 
 ## Run it
 
