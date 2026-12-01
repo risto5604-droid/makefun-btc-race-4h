@@ -53,7 +53,7 @@ const Z_WIN = 20; // rolling window for the z-score
 const MA_WIN = 120; // long trend window
 const MA_LAG = 10; // bars back for the "trend mean is rising" check
 const CORE_Z = -1.0; // core entry: z at or below this, in an uptrend
-const CORE_TRAIL_BPS = 300; // core trailing stop from the peak since entry
+const CORE_TRAIL_BPS = 200; // core trailing stop from the peak since entry
 const CORE_SL_BPS = 300; // core hard stop-loss from entry
 const SLICE_NOTIONAL = 120_000_000n; // $120 slice
 const SLICE_SELL_Z = 1.5; // sell a slice when z reaches this
@@ -107,6 +107,15 @@ function zScore(): number | null {
   if (r === null || r.sd === 0) return null;
   return (closes[closes.length - 1] - r.mean) / r.sd;
 }
+
+/** Not in a downtrend: the close is above where it was 60 bars ago.
+ *  The sleeve only buys dips when the market is not falling, so it does
+ *  not catch falling knives in a downtrend. */
+function notDowntrend(): boolean {
+  if (closes.length < 61) return false;
+  return closes[closes.length - 1] > closes[closes.length - 61];
+}
+
 
 /** Uptrend: close above its long trend mean and that mean not falling. */
 function uptrend(): boolean {
@@ -242,7 +251,7 @@ function decide(state: BarsState, batch: Batch): OrderInput[] {
     sliceOut = false;
     return [buy(state.cash)];
   }
-  if (z <= SLEEVE_Z && bounce && closes.length - lastLossBar > SLEEVE_COOL) {
+  if (z <= SLEEVE_Z && bounce && closes.length - lastLossBar > SLEEVE_COOL && notDowntrend()) {
     const size = SLEEVE_NOTIONAL < state.cash ? SLEEVE_NOTIONAL : state.cash;
     if (size >= MIN_NOTIONAL) {
       layer = 'sleeve';
